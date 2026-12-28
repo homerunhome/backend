@@ -43,23 +43,27 @@ public class TrainScheduleController {
     }
 
     @GetMapping("/to-daejeon")
-    @Operation(summary = "대전행 전체 열차 조회", description = "선택한 출발역에서 대전의 모든 역으로 가는 열차 시간표를 조회합니다.")
+    @Operation(summary = "대전행 전체 열차 조회", description = "선택한 대전 역으로 가는 전체 열차를 조회합니다. 대전 역 코드를 생략하면 대전의 모든 역을 조회합니다.")
     public List<TrainScheduleResponse> findSchedulesToDaejeon(
             @Parameter(description = "TAGO 출발역 코드", example = "NAT010000")
                     @RequestParam("departureStationId") @NotBlank String departureStationId,
             @Parameter(description = "운행 날짜", example = "2026-09-20")
-                    @RequestParam("date") @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return trainScheduleService.findSchedulesToDaejeon(departureStationId, date);
+                    @RequestParam("date") @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Parameter(description = "선택한 대전 역 코드 (생략 시 전체 역)", example = "NAT011668")
+                    @RequestParam(value = "daejeonStationId", required = false) String daejeonStationId) {
+        return trainScheduleService.findSchedulesToDaejeon(departureStationId, date, daejeonStationId);
     }
 
     @GetMapping("/from-daejeon")
-    @Operation(summary = "대전 출발 전체 열차 조회", description = "대전의 모든 역에서 선택한 도착역으로 가는 열차 시간표를 조회합니다.")
+    @Operation(summary = "대전 출발 전체 열차 조회", description = "선택한 대전 역에서 출발하는 전체 열차를 조회합니다. 대전 역 코드를 생략하면 대전의 모든 역을 조회합니다.")
     public List<TrainScheduleResponse> findSchedulesFromDaejeon(
             @Parameter(description = "TAGO 도착역 코드", example = "NAT010000")
                     @RequestParam("arrivalStationId") @NotBlank String arrivalStationId,
             @Parameter(description = "운행 날짜", example = "2026-09-20")
-                    @RequestParam("date") @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return trainScheduleService.findSchedulesFromDaejeon(arrivalStationId, date);
+                    @RequestParam("date") @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Parameter(description = "선택한 대전 역 코드 (생략 시 전체 역)", example = "NAT011668")
+                    @RequestParam(value = "daejeonStationId", required = false) String daejeonStationId) {
+        return trainScheduleService.findSchedulesFromDaejeon(arrivalStationId, date, daejeonStationId);
     }
 
     @GetMapping("/ktx")
