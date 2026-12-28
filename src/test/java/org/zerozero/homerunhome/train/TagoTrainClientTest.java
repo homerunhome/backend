@@ -208,4 +208,53 @@ class TagoTrainClientTest {
         assertFalse(logs.contains("202609200810123"));
         server.verify();
     }
+    @Test
+    void fetchesAllGradesWithoutGradeFanOutAndReadsEveryPage() {
+        String item = """
+                {"trainno":"101","traingradename":"무궁화호","depplacename":"서울","depplandtime":"20260920081000","arrplacename":"대전","arrplandtime":"20260920100000"}
+                """.trim();
+        String firstPage = java.util.stream.IntStream.range(0, 100)
+                .mapToObj(i -> item.replace("101", String.valueOf(1000 + i)))
+                .collect(Collectors.joining(","));
+        server.expect(requestTo(containsString("/GetStrtpntAlocFndTrainInfo")))
+                .andExpect(request -> assertFalse(request.getURI().getRawQuery().contains("trainGradeCode")))
+                .andExpect(queryParam("pageNo", "1"))
+                .andExpect(queryParam("numOfRows", "100"))
+                .andRespond(withSuccess(schedulePage(firstPage, 101), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("/GetStrtpntAlocFndTrainInfo")))
+                .andExpect(request -> assertFalse(request.getURI().getRawQuery().contains("trainGradeCode")))
+                .andExpect(queryParam("pageNo", "2"))
+                .andRespond(withSuccess(schedulePage(item.replace("무궁화호", "KTX"), 101), MediaType.APPLICATION_JSON));
+
+        var schedules = client.findSchedules("NAT010000", "NAT011668", LocalDate.of(2026, 9, 20));
+
+        assertEquals(101, schedules.size());
+        assertEquals("무궁화호", schedules.getFirst().trainType());
+        assertEquals("KTX", schedules.getLast().trainType());
+        server.verify();
+    }
+
+    @Test
+    void doesNotReturnAnIncompleteTimetableWhenProviderPageIsMissing() {
+        server.expect(requestTo(containsString("/GetStrtpntAlocFndTrainInfo")))
+                .andRespond(withSuccess(schedulePage("", 1), MediaType.APPLICATION_JSON));
+        assertThrows(BusinessException.class,
+                () -> client.findSchedules("NAT010000", "NAT011668", LocalDate.of(2026, 9, 20)));
+        server.verify();
+    }
+
+    @Test
+    void emptyTimetableIsAValidResult() {
+        server.expect(requestTo(containsString("/GetStrtpntAlocFndTrainInfo")))
+                .andRespond(withSuccess(schedulePage("", 0), MediaType.APPLICATION_JSON));
+        assertTrue(client.findSchedules("NAT010000", "NAT011668", LocalDate.of(2026, 9, 20)).isEmpty());
+        server.verify();
+    }
+
+    private String schedulePage(String items, int totalCount) {
+        return """
+                {"response":{"header":{"resultCode":"00"},"body":{"totalCount":%d,"items":{"item":[%s]}}}}
+                """.formatted(totalCount, items);
+    }
+
 }

@@ -60,16 +60,12 @@ public class TrainScheduleService {
                 .filter(id -> !id.isBlank())
                 .distinct()
                 .toList();
-        List<String> trainGradeCodes = tagoTrainClient.findTrainGradeCodes();
 
         List<TrainScheduleResponse> schedules = new ArrayList<>();
         for (String daejeonStationId : daejeonStationIds) {
-            for (String gradeCode : trainGradeCodes) {
-                String departureStationId = arrivingInDaejeon ? outsideStationId : daejeonStationId;
-                String arrivalStationId = arrivingInDaejeon ? daejeonStationId : outsideStationId;
-                schedules.addAll(tagoTrainClient.findSchedulesByGradeCode(
-                        departureStationId, arrivalStationId, date, gradeCode));
-            }
+            String departureStationId = arrivingInDaejeon ? outsideStationId : daejeonStationId;
+            String arrivalStationId = arrivingInDaejeon ? daejeonStationId : outsideStationId;
+            schedules.addAll(tagoTrainClient.findSchedules(departureStationId, arrivalStationId, date));
         }
 
         return schedules.stream()
