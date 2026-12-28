@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -71,6 +72,20 @@ class TrainScheduleServiceTest {
     void doesNotFanOutRequestsByTrainGrade() {
         service.findSchedulesToDaejeon("SEOUL", DATE);
         verify(tagoTrainClient, never()).findTrainGradeCodes();
+    }
+
+    @Test
+    void selectedStationSkipsCatalogsAndOtherStations() {
+        var later = schedule("KTX-2", "KTX", "서울", "대전", 11, 0);
+        var earlier = schedule("MUG-1", "무궁화호", "서울", "대전", 9, 0);
+        when(tagoTrainClient.findSchedules("SEOUL", "DAEJEON", DATE))
+                .thenReturn(List.of(later, earlier, earlier));
+        assertThat(service.findSchedulesToDaejeon("SEOUL", DATE, "DAEJEON"))
+                .containsExactly(earlier, later);
+        service.findSchedulesFromDaejeon("SEOUL", DATE, "SEODAEJEON");
+        verify(tagoTrainClient).findSchedules("SEOUL", "DAEJEON", DATE);
+        verify(tagoTrainClient).findSchedules("SEODAEJEON", "SEOUL", DATE);
+        verifyNoMoreInteractions(tagoTrainClient);
     }
 
     private TrainScheduleResponse schedule(

@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.zerozero.homerunhome.common.BusinessException;
 import org.zerozero.homerunhome.common.ErrorCode;
 import org.zerozero.homerunhome.train.client.TagoTrainClient;
@@ -44,6 +45,18 @@ public class TrainScheduleService {
         return findSchedulesAcrossDaejeonStations(arrivalStationId, date, false);
     }
 
+    public List<TrainScheduleResponse> findSchedulesToDaejeon(
+            String departureStationId, LocalDate date, String daejeonStationId) {
+        if (!StringUtils.hasText(daejeonStationId)) return findSchedulesToDaejeon(departureStationId, date);
+        return sortSchedules(tagoTrainClient.findSchedules(departureStationId, daejeonStationId, date));
+    }
+
+    public List<TrainScheduleResponse> findSchedulesFromDaejeon(
+            String arrivalStationId, LocalDate date, String daejeonStationId) {
+        if (!StringUtils.hasText(daejeonStationId)) return findSchedulesFromDaejeon(arrivalStationId, date);
+        return sortSchedules(tagoTrainClient.findSchedules(daejeonStationId, arrivalStationId, date));
+    }
+
     private List<TrainScheduleResponse> findSchedulesAcrossDaejeonStations(
             String outsideStationId, LocalDate date, boolean arrivingInDaejeon) {
         String daejeonCityCode = tagoTrainClient.findCities().stream()
@@ -68,6 +81,10 @@ public class TrainScheduleService {
             schedules.addAll(tagoTrainClient.findSchedules(departureStationId, arrivalStationId, date));
         }
 
+        return sortSchedules(schedules);
+    }
+
+    private List<TrainScheduleResponse> sortSchedules(List<TrainScheduleResponse> schedules) {
         return schedules.stream()
                 .distinct()
                 .sorted(Comparator.comparing(TrainScheduleResponse::departureAt)
