@@ -2,6 +2,8 @@ package org.zerozero.homerunhome.itinerary.controller;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
+import org.springframework.http.CacheControl;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -24,6 +26,7 @@ import org.zerozero.homerunhome.itinerary.dto.ItineraryPlanEditRequest;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryPlaceRecommendationRequest;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryRequest;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryResponse;
+import org.zerozero.homerunhome.itinerary.dto.ItinerarySummaryResponse;
 import org.zerozero.homerunhome.itinerary.service.ItineraryService;
 import org.zerozero.homerunhome.itinerary.service.ItineraryPlaceRecommendationService;
 import org.zerozero.homerunhome.place.candidate.dto.CoursePlaceCandidateResponse;
@@ -36,6 +39,12 @@ public class ItineraryController {
 
     private final ItineraryService itineraryService;
     private final ItineraryPlaceRecommendationService itineraryPlaceRecommendationService;
+
+    @GetMapping
+    @Operation(summary = "공통 원정 기록 목록", description = "로그인 없이 모든 접속자가 같은 목록을 최신 저장순으로 조회합니다.")
+    public ResponseEntity<List<ItinerarySummaryResponse>> list() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(itineraryService.list());
+    }
 
     @PostMapping("/generate")
     @Operation(
