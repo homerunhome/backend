@@ -2,6 +2,7 @@ package org.zerozero.homerunhome.train;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,19 +32,15 @@ class TrainScheduleServiceTest {
         when(tagoTrainClient.findStations("25")).thenReturn(List.of(
                 new TrainStationResponse("DAEJEON", "대전", "25"),
                 new TrainStationResponse("SEODAEJEON", "서대전", "25")));
-        when(tagoTrainClient.findTrainGradeCodes()).thenReturn(List.of("00", "02"));
     }
 
     @Test
     void returnsAllTrainGradesAndDaejeonDestinationsInDepartureTimeOrder() {
-        when(tagoTrainClient.findSchedulesByGradeCode("SEOUL", "DAEJEON", DATE, "00"))
-                .thenReturn(List.of(schedule("KTX-2", "KTX", "서울", "대전", 11, 0)));
-        when(tagoTrainClient.findSchedulesByGradeCode("SEOUL", "DAEJEON", DATE, "02"))
-                .thenReturn(List.of(schedule("MUG-1", "무궁화호", "서울", "대전", 9, 0)));
-        when(tagoTrainClient.findSchedulesByGradeCode("SEOUL", "SEODAEJEON", DATE, "00"))
+        when(tagoTrainClient.findSchedules("SEOUL", "DAEJEON", DATE))
+                .thenReturn(List.of(schedule("KTX-2", "KTX", "서울", "대전", 11, 0),
+                        schedule("MUG-1", "무궁화호", "서울", "대전", 9, 0)));
+        when(tagoTrainClient.findSchedules("SEOUL", "SEODAEJEON", DATE))
                 .thenReturn(List.of(schedule("KTX-1", "KTX", "서울", "서대전", 10, 0)));
-        when(tagoTrainClient.findSchedulesByGradeCode("SEOUL", "SEODAEJEON", DATE, "02"))
-                .thenReturn(List.of());
 
         List<TrainScheduleResponse> schedules = service.findSchedulesToDaejeon("SEOUL", DATE);
 
@@ -51,22 +48,16 @@ class TrainScheduleServiceTest {
                 .containsExactly("MUG-1", "KTX-1", "KTX-2");
         assertThat(schedules).extracting(TrainScheduleResponse::arrivalStation)
                 .containsExactly("대전", "서대전", "대전");
-        verify(tagoTrainClient).findSchedulesByGradeCode("SEOUL", "DAEJEON", DATE, "00");
-        verify(tagoTrainClient).findSchedulesByGradeCode("SEOUL", "DAEJEON", DATE, "02");
-        verify(tagoTrainClient).findSchedulesByGradeCode("SEOUL", "SEODAEJEON", DATE, "00");
-        verify(tagoTrainClient).findSchedulesByGradeCode("SEOUL", "SEODAEJEON", DATE, "02");
+        verify(tagoTrainClient).findSchedules("SEOUL", "DAEJEON", DATE);
+        verify(tagoTrainClient).findSchedules("SEOUL", "SEODAEJEON", DATE);
     }
 
     @Test
     void searchesEveryDaejeonDepartureStationForTheReturnDirection() {
-        when(tagoTrainClient.findSchedulesByGradeCode("DAEJEON", "SEOUL", DATE, "00"))
+        when(tagoTrainClient.findSchedules("DAEJEON", "SEOUL", DATE))
                 .thenReturn(List.of(schedule("KTX-1", "KTX", "대전", "서울", 18, 0)));
-        when(tagoTrainClient.findSchedulesByGradeCode("DAEJEON", "SEOUL", DATE, "02"))
-                .thenReturn(List.of());
-        when(tagoTrainClient.findSchedulesByGradeCode("SEODAEJEON", "SEOUL", DATE, "00"))
+        when(tagoTrainClient.findSchedules("SEODAEJEON", "SEOUL", DATE))
                 .thenReturn(List.of(schedule("KTX-2", "KTX", "서대전", "서울", 17, 0)));
-        when(tagoTrainClient.findSchedulesByGradeCode("SEODAEJEON", "SEOUL", DATE, "02"))
-                .thenReturn(List.of());
 
         List<TrainScheduleResponse> schedules = service.findSchedulesFromDaejeon("SEOUL", DATE);
 
@@ -74,6 +65,12 @@ class TrainScheduleServiceTest {
                 .containsExactly("KTX-2", "KTX-1");
         assertThat(schedules).extracting(TrainScheduleResponse::departureStation)
                 .containsExactly("서대전", "대전");
+    }
+
+    @Test
+    void doesNotFanOutRequestsByTrainGrade() {
+        service.findSchedulesToDaejeon("SEOUL", DATE);
+        verify(tagoTrainClient, never()).findTrainGradeCodes();
     }
 
     private TrainScheduleResponse schedule(

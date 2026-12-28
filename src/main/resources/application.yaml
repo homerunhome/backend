@@ -12,6 +12,8 @@ spring:
 tago:
   base-url: ${TAGO_BASE_URL:https://apis.data.go.kr/1613000/TrainInfo}
   service-key: ${TAGO_SERVICE_KEY:}
+  connect-timeout: ${TAGO_CONNECT_TIMEOUT:2s}
+  read-timeout: ${TAGO_READ_TIMEOUT:5s}
 tour-api:
   base-url: ${TOUR_API_BASE_URL:https://apis.data.go.kr/B551011}
   service-key: ${TOUR_API_SERVICE_KEY:}

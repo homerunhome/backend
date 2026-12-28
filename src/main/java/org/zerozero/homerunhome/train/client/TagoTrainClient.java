@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,14 +59,42 @@ public class TagoTrainClient {
 
     public List<TrainScheduleResponse> findSchedulesByGradeCode(
             String departureStationId, String arrivalStationId, LocalDate date, String gradeCode) {
-        Map<String, Object> response = request(
-                "GetStrtpntAlocFndTrainInfo",
-                Map.of(
-                        "depPlaceId", departureStationId,
-                        "arrPlaceId", arrivalStationId,
-                        "depPlandTime", date.format(DateTimeFormatter.BASIC_ISO_DATE),
-                        "trainGradeCode", gradeCode));
-        return parseSchedules(response);
+        return findSchedules(departureStationId, arrivalStationId, date, gradeCode);
+    }
+
+    public List<TrainScheduleResponse> findSchedules(
+            String departureStationId, String arrivalStationId, LocalDate date) {
+        return findSchedules(departureStationId, arrivalStationId, date, null);
+    }
+
+    private List<TrainScheduleResponse> findSchedules(
+            String departureStationId, String arrivalStationId, LocalDate date, String gradeCode) {
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put("depPlaceId", departureStationId);
+        parameters.put("arrPlaceId", arrivalStationId);
+        parameters.put("depPlandTime", date.format(DateTimeFormatter.BASIC_ISO_DATE));
+        if (StringUtils.hasText(gradeCode)) {
+            parameters.put("trainGradeCode", gradeCode);
+        }
+
+        List<TrainScheduleResponse> schedules = new ArrayList<>();
+        int page = 1;
+        int totalCount;
+        do {
+            Map<String, Object> response = request("GetStrtpntAlocFndTrainInfo", parameters, page++);
+            List<TrainScheduleResponse> pageSchedules = parseSchedules(response);
+            schedules.addAll(pageSchedules);
+            Object total = childMap(childMap(response, "response"), "body").get("totalCount");
+            try {
+                totalCount = total == null ? schedules.size() : Integer.parseInt(total.toString());
+            } catch (NumberFormatException exception) {
+                throw new BusinessException(ErrorCode.TRAIN_SCHEDULE_PROVIDER_ERROR);
+            }
+            if (totalCount < 0 || (pageSchedules.isEmpty() && schedules.size() < totalCount)) {
+                throw new BusinessException(ErrorCode.TRAIN_SCHEDULE_PROVIDER_ERROR);
+            }
+        } while (schedules.size() < totalCount);
+        return List.copyOf(schedules);
     }
 
     public List<TrainCityResponse> findCities() {
@@ -85,6 +114,10 @@ public class TagoTrainClient {
     }
 
     private Map<String, Object> request(String operation, Map<String, String> parameters) {
+        return request(operation, parameters, 1);
+    }
+
+    private Map<String, Object> request(String operation, Map<String, String> parameters, int page) {
         if (!StringUtils.hasText(serviceKey)) {
             throw new BusinessException(ErrorCode.TAGO_API_KEY_NOT_CONFIGURED);
         }
@@ -96,7 +129,7 @@ public class TagoTrainClient {
                                 .queryParam("serviceKey", serviceKey)
                                 .queryParam("_type", "json")
                                 .queryParam("numOfRows", 100)
-                                .queryParam("pageNo", 1);
+                                .queryParam("pageNo", page);
                         parameters.forEach(builder::queryParam);
                         return builder.build();
                     })
