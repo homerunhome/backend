@@ -22,6 +22,7 @@ import org.zerozero.homerunhome.itinerary.dto.ItineraryPlanRequest;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryPlacesEditRequest;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryRequest;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryResponse;
+import org.zerozero.homerunhome.itinerary.dto.ItinerarySummaryResponse;
 import org.zerozero.homerunhome.itinerary.dto.ItineraryTrainRequest;
 import org.zerozero.homerunhome.itinerary.repository.ItineraryRepository;
 import org.zerozero.homerunhome.travel.dto.TravelMode;
@@ -39,6 +40,12 @@ public class ItineraryService {
     private final ItineraryRepository itineraryRepository;
     private final GameRepository gameRepository;
     private final ItineraryRouteOptimizer itineraryRouteOptimizer;
+
+    public List<ItinerarySummaryResponse> list() {
+        return itineraryRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
+                .map(ItinerarySummaryResponse::from)
+                .toList();
+    }
 
     @Transactional
     public ItineraryResponse create(ItineraryRequest request) {

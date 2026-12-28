@@ -55,6 +55,47 @@ class ItineraryApiIntegrationTests {
     }
 
     @Test
+    void listsAnEmptySharedCollection() throws Exception {
+        mockMvc.perform(get("/api/itineraries"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void anotherClientSeesSavedAndUpdatedRecordsNewestFirst() throws Exception {
+        String request = """
+                {"gameId":"game-2026-09-20-001", "arrivalPlace":"대전역",
+                 "arrivalAt":"2026-09-20T12:00:00", "departurePlace":"대전역",
+                 "departureAt":"2026-09-20T23:00:00", "preferences":[], "places":[]}
+                """;
+        String firstLocation = mockMvc.perform(post("/api/itineraries")
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String secondLocation = mockMvc.perform(post("/api/itineraries")
+                        .contentType(MediaType.APPLICATION_JSON).content(request.replace("12:00:00", "13:00:00")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        long firstId = Long.parseLong(firstLocation.substring(firstLocation.lastIndexOf('/') + 1));
+        long secondId = Long.parseLong(secondLocation.substring(secondLocation.lastIndexOf('/') + 1));
+        MockMvc otherClient = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        otherClient.perform(get("/api/itineraries"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(secondId))
+                .andExpect(jsonPath("$[1].id").value(firstId))
+                .andExpect(jsonPath("$[0].gameDate").value("2026-09-20"))
+                .andExpect(jsonPath("$[0].arrivalAt").value("2026-09-20T13:00:00"))
+                .andExpect(jsonPath("$[0].arrivalStation").value(nullValue()))
+                .andExpect(jsonPath("$[0].places").doesNotExist());
+        otherClient.perform(put(firstLocation).contentType(MediaType.APPLICATION_JSON)
+                        .content(request.replace("12:00:00", "11:00:00")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/itineraries"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].arrivalAt").value("2026-09-20T11:00:00"));
+    }
+
+    @Test
     void createsAndReadsItineraryWithOrderedPlaces() throws Exception {
         String request = """
                 {
